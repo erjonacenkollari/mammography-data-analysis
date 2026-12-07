@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Analysis in Mammography</title>
+<meta name="description" content="A study of 163 women: age, breast structure, mammographic assessment and radiation dose. Presented at the 1st International Congress of Imaging Technicians, Tirana 2024.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://VENDOS-DOMAININ-KETU.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="Erjona Cenkollari">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141018'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23ff8fb1' stroke-width='3'/%3E%3C/svg%3E">
+<meta property="og:title" content="Data Analysis in Mammography · Erjona Cenkollari">
+<meta property="og:description" content="163 women, 24 figures, Pearson chi-squared tests in R. Mean dose 1.61 mGy per projection; linear relation of mAs/kV with dose.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, a technician's careful report; few hues, lots of air.
+   IDEA: the radiology light box — films clipped in a dark viewer, the study's numbers read beside them.
+   PICTURE: the four breast-density mammograms from the study, lit on a dark viewer in the first screen.
+   COLOUR and TYPE: film black + white light, one rose accent (awareness pink), slate for density; Newsreader title, Figtree text.
+   LAYOUT: dark light-box band, then white report pages with charts you can switch, ending in conclusions. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfafb,#121015);--ink:light-dark(#1c1720,#efe9ee);--mut:light-dark(#655c69,#a99fac);
+ --line:light-dark(#e6e0e7,#2c2630);--card:light-dark(#fff,#1a171e);--rose:light-dark(#c2185b,#ff8fb1);
+ --rose2:light-dark(#f7d3e0,#5a2338);--film:#141018;--q:light-dark(#c2185b,#ff8fb1);--f:light-dark(#4d6185,#9db0d6);
+ --d1:light-dark(#f8cfdd,#4a2232);--d2:light-dark(#e57fa3,#a6466d);--d3:light-dark(#b0164f,#e3709b);--d4:light-dark(#5c0b31,#ffc2d6);
+ --s1:light-dark(#d4ddec,#2f3b52);--s2:light-dark(#93a9cf,#5a74a3);--s3:light-dark(#506fa6,#8ea8d8);--s4:light-dark(#1f3463,#d3def3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Newsreader,Georgia,serif;font-weight:500;line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(28px,4vw,40px);margin-bottom:10px}h3{font-size:18px;margin:0 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(32px,5vw,72px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px;scroll-behavior:smooth}
+.hero{background:var(--film);color:#f3eef3}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(38px,5.4vw,60px)}.kick{color:#ff8fb1;font-weight:600;margin-bottom:14px;font-size:15px}
+.by{color:#cfc4d2;margin:18px 0 26px;font-size:15.5px}.by b{color:#fff;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 26px}
+.kpi b{display:block;font:600 clamp(30px,3.6vw,42px)/1 Figtree,sans-serif;white-space:nowrap}.kpi:first-child b{color:#ff8fb1}
+.kpi span{color:#bdb1c0;font-size:14px}
+.box{background:#0b090d;border-radius:14px;padding:10px;box-shadow:0 0 0 1px #2b2430,0 30px 80px -30px #ff8fb155}
+.films{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.films button{all:unset;cursor:pointer;position:relative;border-radius:8px;overflow:hidden;aspect-ratio:1/1;background:#000}
+.films img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+.films button:hover img{transform:scale(1.04)}.films button:focus-visible{outline:3px solid #ff8fb1;outline-offset:2px}
+.films span{position:absolute;left:8px;bottom:8px;background:#000b;color:#fff;font-size:13px;padding:3px 9px;border-radius:99px}
+.boxcap{color:#a99fac;font-size:13px;margin:8px 4px 2px}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:9px 14px;border-radius:99px;font-size:15px}
+nav a:hover{background:var(--line)}
+@media(max-width:900px){nav{position:static}}
+.lead{font-size:18px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px;margin-top:26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card .sub{color:var(--mut);font-size:14px;margin-bottom:14px}
+.row{display:grid;grid-template-columns:7.2em minmax(0,1fr) 5.6em;align-items:center;gap:10px;margin:7px 0;font-size:14.5px}
+.row .lab{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.trk{height:22px;display:flex;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--line) 55%,transparent)}
+.trk i{display:block;height:100%;transition:width .5s}
+.trk i:hover{filter:brightness(1.1)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.seg button{font:inherit;font-size:14.5px;min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg button:focus-visible,input:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--mut);margin:10px 0 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.note{font-size:13px;color:var(--mut);margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:13.5px}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pills span{display:inline-block;background:color-mix(in srgb,var(--line) 70%,transparent);border-radius:99px;padding:1px 9px;margin:2px 3px 2px 0;font-size:13.5px;white-space:nowrap}
+.tests{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:22px;margin-top:22px}
+.tst{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:8px 10px;border-radius:9px;cursor:pointer;font-size:14.5px}
+.tst:hover,.tst[aria-pressed=true]{background:color-mix(in srgb,var(--rose2) 55%,transparent)}.tst:focus-visible{outline:3px solid var(--rose)}
+.tst .trk{position:relative;overflow:visible;background:none;border-left:1px solid var(--line)}
+.tst .trk i{border-radius:0 5px 5px 0}.thr{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed var(--mut);opacity:.7}
+.tst em{font-style:normal;position:absolute;top:2px;font-size:13px;white-space:nowrap;padding-left:6px;font-variant-numeric:tabular-nums}
+.det img{width:100%;border-radius:8px;background:#fff;margin-top:10px}.det .big{font:600 30px/1.1 Figtree;color:var(--rose)}
+.stat{display:grid;grid-template-columns:9em minmax(0,1fr) 7.6em;gap:12px;align-items:center;margin:14px 0;font-size:14.5px}
+.strip{position:relative;height:28px}.strip .ax{position:absolute;top:13px;left:0;right:0;height:2px;background:var(--line)}
+.strip .bx{position:absolute;top:5px;height:18px;background:var(--rose2);border:1.5px solid var(--rose);border-radius:4px}
+.strip .md{position:absolute;top:2px;height:24px;width:3px;background:var(--rose);transform:translateX(-1px)}
+.strip .mn{position:absolute;top:9px;width:10px;height:10px;border-radius:50%;background:var(--ink);transform:translateX(-5px);box-shadow:0 0 0 2px var(--card)}
+.strip .t{position:absolute;top:20px;font-size:12.5px;color:var(--mut);transform:translateX(-50%);white-space:nowrap;top:30px}
+.stat .strip{margin-bottom:16px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.readout{font:600 clamp(44px,6vw,64px)/1 Figtree;color:var(--rose);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--rose);height:44px}
+.small{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:18px 22px}
+.small h4{margin:0 0 4px;font-size:14.5px;font-weight:600}
+.small .row{grid-template-columns:4.6em minmax(0,1fr) 2em;margin:5px 0}
+.concl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px;margin-top:22px}
+.concl ul{margin:8px 0 12px;padding-left:20px}.concl li{margin:4px 0}
+.yes{border-top:4px solid var(--rose)}.no{border-top:4px solid var(--f)}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:7px;opacity:0;transition:opacity .12s;z-index:20;max-width:240px}
+dialog{border:0;padding:0;background:#000;border-radius:12px;max-width:min(92vw,900px)}dialog::backdrop{background:#000c}
+dialog img{display:block;max-width:100%;max-height:82vh}dialog p{color:#eee;margin:0;padding:10px 14px;font-size:15px}
+dialog button{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:22px;cursor:pointer}
+@media(max-width:860px){.hero .wrap,.tests,.calc{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.row{grid-template-columns:6em minmax(0,1fr) 5.2em}.tst{grid-template-columns:minmax(0,1fr)}.stat{grid-template-columns:minmax(0,1fr)}.stat .v{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero" id="top"><div class="wrap">
+ <div>
+  <div class="kick">Statistical study · 1st International Congress of Imaging Technicians</div>
+  <h1>Data Analysis in Mammography</h1>
+  <p class="by"><b>Erjona Cenkollari</b>, Imaging Technician, Polyclinic of Specialties No. 3, Tirana.<br>Presented on 26–27 September 2024 in Tirana (Order of Nurses of Albania · EFRS).</p>
+  <div class="kpis">
+   <div class="kpi"><b>1.61 mGy</b><span>mean dose per projection</span></div>
+   <div class="kpi"><b>163</b><span>women examined, CC and MLO</span></div>
+   <div class="kpi"><b>38%</b><span>of patients aged 41–50</span></div>
+   <div class="kpi"><b>R = 0.85</b><span>correlation of mAs with dose</span></div>
+  </div>
+ </div>
+ <div class="box">
+  <div class="films" id="films"></div>
+  <div class="boxcap">The four breast structure types in the study. Tap an image to enlarge it.</div>
+ </div>
+</div></header>
+
+<nav aria-label="Sections"><div class="scroll">
+ <a href="#study">The study</a><a href="#patients">Patients</a><a href="#assessment">Assessment</a><a href="#tests">Chi-squared tests</a><a href="#dose">Radiation dose</a><a href="#conclusions">Conclusions</a>
+</div></nav>
+
+<main>
+<section class="band" id="study"><div class="wrap">
+ <h2>How the study was done</h2>
+ <p class="lead">163 women who attended the Polyclinic of Specialties No. 3 in October 2023 were examined in the two standard projections, CC and MLO, on an IMS GIOTTO unit.</p>
+ <p>For each patient we collected questionnaire data, the radiologist's assessment and the technical parameters the unit records automatically. The data were analysed in R, mainly with Pearson's chi-squared test for associations between categorical variables, and with linear regression for the technical parameters.</p>
+ <div class="grid">
+  <div class="card"><h3>1 · The patient</h3><div class="sub">Age, residence, number of children, age at first pregnancy, menopause, family history of cancer, number of mammograms in the last 3 years.</div></div>
+  <div class="card"><h3>2 · The radiologist</h3><div class="sub">Breast structure type, breast size, mammographic assessment and referral for ultrasound follow-up.</div></div>
+  <div class="card"><h3>3 · The equipment</h3><div class="sub">Kilovoltage, mAs, exposure time, radiation dose, collimator size and compression force.</div></div>
+ </div>
+ <details class="card" style="margin-top:20px"><summary style="cursor:pointer;font-weight:600;min-height:28px">All variables and their values</summary>
+  <div style="margin-top:12px"><table class="stack"><thead><tr><th>Variable</th><th>Values</th></tr></thead><tbody id="vars"></tbody></table></div>
+ </details>
+</div></section>
+
+<section class="band" id="patients" style="padding-top:0"><div class="wrap">
+ <h2>Who the patients are</h2>
+ <p class="lead">The highest share of examinations is among women aged 41–50, and it falls steadily with age. Two thirds live in urban areas.</p>
+ <div class="grid">
+  <div class="card"><h3>Age groups</h3><div class="sub">Fig. 5 · number of patients</div><div id="cAge"></div></div>
+  <div class="card"><h3>Breast structure type</h3><div class="sub">Fig. 7 · almost half have a fibro-adipose structure</div><div id="cStr"></div></div>
+  <div class="card"><h3>Residence</h3><div class="sub">Fig. 6</div><div id="cRes"></div></div>
+ </div>
+ <div class="grid">
+  <div class="card"><h3>Mammograms in the last 3 years</h3><div class="sub">Fig. 8 · by age and residence</div>
+   <div class="seg" id="sMam" role="group" aria-label="Number of mammograms"></div><div id="cMam"></div>
+   <div class="legend"><span><i style="background:var(--q)"></i>Urban</span><span><i style="background:var(--f)"></i>Rural</span></div></div>
+  <div class="card"><h3>Age at first childbirth</h3><div class="sub">Fig. 10 · by residence</div>
+   <div class="seg" id="sPreg" role="group" aria-label="Show"></div><div id="cPreg"></div>
+   <div class="legend"><span><i style="background:var(--q)"></i>Urban</span><span><i style="background:var(--f)"></i>Rural</span></div></div>
+ </div>
+</div></section>
+
+<section class="band" id="assessment" style="padding-top:0"><div class="wrap">
+ <h2>Mammographic assessment</h2>
+ <p class="lead">131 examinations were assessed as normal, 31 as suspicious and 1 as cancer. All suspicious cases and the cancer case were referred for ultrasound, as were 51 of the normal cases.</p>
+ <div class="card" style="margin-top:22px"><h3>Assessment and ultrasound referral</h3><div class="sub">Fig. 9</div><div id="cDx"></div>
+  <div class="legend"><span><i style="background:var(--d3)"></i>Yes, ultrasound follow-up</span><span><i style="background:var(--s1)"></i>No</span></div></div>
+</div></section>
+
+<section class="band" id="tests" style="padding-top:0"><div class="wrap">
+ <h2>What is linked to what</h2>
+ <p class="lead">Nine chi-squared tests. The longer the bar, the smaller the p-value. Right of the dashed line (p = 0.05) the association is statistically significant.</p>
+ <div class="tests">
+  <div class="card"><div id="cTests"></div><div class="legend"><span><i style="background:var(--rose)"></i>significant (p &lt; 0.05)</span><span><i style="background:var(--f)"></i>not significant</span><span>scale: −log₁₀ p</span></div></div>
+  <div class="card det" id="det" aria-live="polite"></div>
+ </div>
+</div></section>
+
+<section class="band" id="dose" style="padding-top:0"><div class="wrap">
+ <h2>Radiation dose and technical parameters</h2>
+ <p class="lead">The mean dose is 1.61 mGy per projection. It rises linearly with kilovoltage and with mAs, and is higher in denser breast structures.</p>
+ <div class="grid">
+  <div class="card"><h3>Descriptive statistics</h3><div class="sub">Box shows quartiles 1–3, the line the median, the dot the mean.</div><div id="cDesc"></div></div>
+  <div class="card"><h3>Dose calculator from the regression</h3><div class="sub">Figures 18 and 19 · pick a parameter and move the slider</div>
+   <div class="seg" id="sReg" role="group" aria-label="Parameter"></div>
+   <div class="calc"><div><div class="readout" id="rOut"></div><div class="note" id="rEq" style="margin-top:6px"></div></div>
+    <div><label for="rIn" id="rLab" style="font-size:15px"></label><input type="range" id="rIn"><div class="fig" style="min-height:150px"><svg id="rSvg" aria-label="Regression line"></svg></div></div></div>
+  </div>
+ </div>
+ <div class="card" style="margin-top:20px"><h3>Dose by breast structure</h3><div class="sub">Fig. 21 · dose distribution within each structure (χ² = 23.703, df = 9, p = 0.0048)</div><div id="cSD"></div>
+  <div class="legend" id="lDose"></div></div>
+ <div class="card" style="margin-top:20px"><h3>mAs, kilovoltage and…</h3><div class="sub">Figures 22 and 23 · each block is an mAs group, each row a kV range</div>
+  <div class="seg" id="sMk" role="group" aria-label="Colour by"></div><div class="small" id="cMk"></div><div class="legend" id="lMk"></div>
+  <p class="note" id="nMk"></p></div>
+ <div class="card" style="margin-top:20px"><h3>Kilovoltage and dose for each structure</h3><div class="sub">Fig. 24</div>
+  <div class="seg" id="sSk" role="group" aria-label="Structure"></div><div id="cSk"></div><p class="note" id="nSk"></p></div>
+</div></section>
+
+<section class="band" id="conclusions" style="padding-top:0"><div class="wrap">
+ <h2>Conclusions</h2>
+ <div class="concl">
+  <div class="card yes"><h3>Statistically significant (p &lt; 0.05)</h3><ul>
+   <li>Breast structure ~ mammographic assessment</li><li>Patient age ~ mammographic assessment</li><li>Exposure time ~ radiation dose</li><li>Collimator size ~ radiation dose</li><li>Breast structure ~ radiation dose</li></ul>
+   <p>The null hypothesis is rejected: the variables are not independent. Suspicious and cancer cases cluster in older age groups, and fibroglandular and dense structures need higher doses for a clear image.</p></div>
+  <div class="card no"><h3>Not significant (p &gt; 0.05)</h3><ul>
+   <li>Assessment ~ family history of cancer</li><li>Assessment ~ number of children</li><li>Assessment ~ age at menopause</li><li>Assessment ~ age at first pregnancy</li></ul>
+   <p>In this sample these variables appear independent. Menopause (p = 0.081) is close to the threshold and may point to a trend worth studying in a larger sample.</p></div>
+ </div>
+ <p class="lead" style="margin-top:26px">These findings give useful insight into the factors that influence mammography results and radiation exposure, contributing to the continuous improvement of breast cancer screening practice.</p>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+ <p><b style="color:var(--ink)">Erjona Cenkollari</b> · Imaging Technician, Polyclinic of Specialties No. 3, Tirana · 1st International Congress of Imaging Technicians, “The future of radiology: the interweaving of art, science and technology”, Tirana, 26–27 September 2024.</p>
+ <p>Data: 163 patients, October 2023, IMS GIOTTO unit, analysis in R. Distribution counts were read from the presentation figures and match the study totals; mammogram images are anonymised.</p>
+</div></footer>
+
+<div id="tip" role="tooltip"></div>
+<dialog id="dlg"><button id="dlgX" aria-label="Close">×</button><img id="dlgI" alt=""><p id="dlgP"></p></dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const AGE=['41-50','51-60','61-70','71-80','81-90'];
+const STR=['Fatty','Fibro-adipose','Fibroglandular','Dense'], SC=['var(--s1)','var(--s2)','var(--s3)','var(--s4)'];
+const DOSE=['0.5–1 mGy','1.1–1.6 mGy','1.7–2.2 mGy','2.3–2.8 mGy'], DC=['var(--d1)','var(--d2)','var(--d3)','var(--d4)'];
+const KV=['25–27 kV','28–30 kV','31–33 kV'], MAS=['50–60','61–70','71–80','81–90','90–100'];
+const pct=(a,b)=>(100*a/b).toFixed(1).replace('.0','')+'%';
+const tip=$('tip');
+document.addEventListener('pointermove',e=>{const t=e.target.closest('[data-t]');if(!t){tip.style.opacity=0;return}
+ tip.textContent=t.dataset.t;tip.style.opacity=1;const w=tip.offsetWidth;let x=e.clientX+14;if(x+w>innerWidth-8)x=e.clientX-w-14;tip.style.left=Math.max(8,x)+'px';tip.style.top=(e.clientY+16)+'px'});
+document.addEventListener('scroll',()=>tip.style.opacity=0,{passive:true});
+
+/* hero films + lightbox */
+const FILMS=[['s1.jpg','Fig. 1 · Fatty breast'],['s2.jpg','Fig. 2 · Fibro-adipose breast'],['s3.jpg','Fig. 3 · Fibroglandular breast'],['s4.jpg','Fig. 4 · Dense breast']];
+const dlg=$('dlg');
+function openImg(src,cap){$('dlgI').src=src;$('dlgI').alt=cap;$('dlgP').textContent=cap;try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+$('dlgX').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+$('films').innerHTML=FILMS.map((f,i)=>`<button data-i="${i}" aria-label="${f[1]}"><img src="img/${f[0]}" alt="${f[1]}"><span>${f[1].split('· ')[1]}</span></button>`).join('');
+$('films').onclick=e=>{const b=e.target.closest('button');if(b){const f=FILMS[b.dataset.i];openImg('img/'+f[0],f[1])}};
+
+/* variables */
+const VARS=[['Age','41-50|51-60|61-70|71-80|81-90'],['Number of children','1|2|3|4|5|none|more'],['Age at first pregnancy','15-20|21-25|26-30|31-35|36-40|no children'],['Menopause','35-40|41-45|46-50|51-60|no'],['Family history of cancer','none|paternal aunt|sister|mother|maternal aunt'],['Residence','rural|urban'],['Breast structure','fatty|fibro-adipose|fibroglandular|dense'],['Breast size','small|medium|large'],['Kilovoltage','25-27 kV|28-30 kV|31-33 kV'],['mAs','50-60|61-70|71-80|81-90|90-100'],['Exposure time','200-300 ms|300-400 ms|400-500 ms|500-600 ms'],['Radiation dose','0.5-1 mGy|1.1-1.6 mGy|1.7-2.2 mGy|2.3-2.8 mGy'],['Collimator size','0-40|40-50|51-60|61-70'],['Compression force','4 kg|5 kg|6 kg|7 kg'],['Ultrasound follow-up','no|yes'],['Mammographic assessment','normal|suspicious (ultrasound needed)|cancer']];
+$('vars').innerHTML=VARS.map(v=>`<tr><td>${v[0]}</td><td class="pills">${v[1].split('|').map(x=>`<span>${x}</span>`).join('')}</td></tr>`).join('');
+
+/* simple bars */
+function bars(el,labels,vals,colors,total){const m=Math.max(...vals);
+ $(el).innerHTML=labels.map((l,i)=>`<div class="row"><span class="lab">${l}</span><div class="trk" style="background:none"><i style="width:${100*vals[i]/m}%;background:${colors[i%colors.length]};border-radius:5px" data-t="${l}: ${vals[i]} patients (${pct(vals[i],total)})"></i></div><span class="v">${vals[i]} · ${pct(vals[i],total)}</span></div>`).join('')}
+bars('cAge',AGE,[62,56,39,4,2],['var(--rose)'],163);
+bars('cStr',STR,[39,73,24,27],SC,163);
+bars('cRes',['Urban','Rural'],[109,54],['var(--q)','var(--f)'],163);
+
+/* stacked rows helper: data rows of [label, [v...]], colors, names, max */
+function stack(rows,colors,names,max,unit){return rows.map(([l,v])=>{const s=v.reduce((a,b)=>a+b,0);
+ return `<div class="row"><span class="lab">${l}</span><div class="trk">${v.map((x,j)=>x?`<i style="width:${100*x/max}%;background:${colors[j]}" data-t="${l} · ${names[j]}: ${x}${unit||''}"></i>`:'').join('')}</div><span class="v">${s}</span></div>`}).join('')}
+function seg(el,opts,cb,start=0){const g=$(el);g.innerHTML=opts.map((o,i)=>`<button type="button" aria-pressed="${i===start}">${o}</button>`).join('');
+ g.onclick=e=>{const b=e.target.closest('button');if(!b)return;[...g.children].forEach(c=>c.setAttribute('aria-pressed',c===b));cb([...g.children].indexOf(b))};cb(start)}
+
+/* mammograms in 3 years: [count][age] = [qytet, fshat] */
+const MAM=[[[43,13],[28,22],[22,11],[3,0],[2,0]],[[5,1],[2,4],[2,3],[1,0],[0,0]],[[0,0],[0,0],[1,0],[0,0],[0,0]]];
+const MT=MAM.map(c=>c.reduce((a,v)=>a+v[0]+v[1],0));
+seg('sMam',MT.map((t,i)=>`${i+1} mammogram${i?'s':''} · ${t}`),k=>{
+ $('cMam').innerHTML=stack(AGE.map((a,i)=>[a,MAM[k][i]]),['var(--q)','var(--f)'],['Urban','Rural'],56,' patients')+
+ `<p class="note">${MT[k]} of 163 patients (${pct(MT[k],163)}) had ${k+1} mammogram${k?'s':''} in the last 3 years. Mean: 1.12 mammograms.</p>`});
+
+/* first pregnancy: [qytet, fshat] */
+const PG=[['15-20',[23,15]],['21-25',[46,22]],['26-30',[24,11]],['31-35',[4,4]],['36-40',[5,0]],['no children',[7,2]]];
+seg('sPreg',['Count','% within group'],k=>{
+ $('cPreg').innerHTML=k?stack(PG.map(([l,v])=>{const s=v[0]+v[1];return[l,v.map(x=>+(100*x/s).toFixed(1))]}),['var(--q)','var(--f)'],['Urban','Rural'],100,'%').replace(/<span class="v">[\d.]+<\/span>/g,(m,i)=>'<span class="v">100%</span>')
+  :stack(PG,['var(--q)','var(--f)'],['Urban','Rural'],68,' patients');});
+
+/* diagnosis: [po, jo] */
+$('cDx').innerHTML=stack([['Normal',[51,80]],['Suspicious',[31,0]],['Cancer',[1,0]]],['var(--d3)','var(--s1)'],['Ultrasound yes','Ultrasound no'],131,' patients')+'<p class="note">Normal: 80 without ultrasound (61.1%), 51 with ultrasound (38.9%). Suspicious and cancer: 100% referred for ultrasound.</p>';
+
+/* chi-square tests */
+const T=[
+ ['Collimator ~ dose',126.16,9,2.2e-16,true,'f20.png','Fig. 20','Changing the collimator size has a significant effect on the radiation dose used during mammography.'],
+ ['Exposure time ~ dose',98.854,9,2.2e-16,true,'f17.png','Fig. 17','Most cases at 1.1–1.6 and 1.7–2.2 mGy fall at exposure times of 300–400 and 400–500 ms; the 500–600 ms group spreads toward higher doses.'],
+ ['Age ~ assessment',82.311,8,1.673e-14,false,'f14.png','Fig. 14','Suspicious and cancer cases cluster in older age groups: age influences the type of mammographic result.'],
+ ['Structure ~ assessment',30.744,6,2.836e-05,false,'f12.png','Fig. 12','The distribution of mammography results is not random across breast structure types.'],
+ ['Structure ~ dose',23.703,9,0.004796,false,null,'Fig. 21','Breast structure influences the radiation dose; see the chart “Dose by breast structure” below.'],
+ ['Menopause ~ assessment',14.026,8,0.0811,false,null,'Fig. 16','Not enough evidence of an association, but the value is close to the threshold and may suggest a trend.'],
+ ['No. of children ~ assessment',16.834,12,0.1559,false,'f15.png','Fig. 15','Most cases are normal in every group, with few cancer cases: the number of children does not appear to matter.'],
+ ['First pregnancy ~ assessment',13.673,10,0.1884,false,'f13.png','Fig. 13','Age at first pregnancy has no strong statistical association with the mammographic assessment.'],
+ ['Family history ~ assessment',5.0246,8,0.7549,false,'f11.png','Fig. 11','In this sample, family history of cancer does not predict the status (normal, suspicious, cancer).']];
+const MX=16.5,fp=p=>p<1e-3?p.toExponential(2).replace('e-','×10⁻').replace(/\d+$/,d=>[...d].map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')):String(p);
+$('cTests').innerHTML=T.map((t,i)=>{const s=t[3]<.05,w=100*-Math.log10(t[3])/MX;const lt=t[4]?'< ':'';
+ return `<button class="tst" data-i="${i}" aria-pressed="${i===2}"><span>${t[0]}</span><div class="trk"><span class="thr" style="left:${100*1.301/MX}%"></span><i style="width:${w}%;background:${s?'var(--rose)':'var(--f)'}"></i><em style="${w>60?`right:${100-w}%;padding-right:8px;color:var(--bg)`:`left:${w}%`}">p ${lt||'= '}${fp(t[3])}</em></div></button>`}).join('');
+function showT(i){const t=T[i],s=t[3]<.05;
+ $('det').innerHTML=`<h3>${t[0]}</h3><div class="big">p ${t[4]?'<':'='} ${fp(t[3])}</div><p class="note" style="margin:4px 0 10px">χ² = ${t[1]} · df = ${t[2]} · ${s?'significant association':'no significant association'}</p><p>${t[7]}</p>`+
+ (t[5]?`<button class="imgb" style="all:unset;cursor:zoom-in;display:block"><img src="img/${t[5]}" alt="${t[6]}: ${t[0]}"></button><div class="note">${t[6]} from the presentation. Tap to enlarge.</div>`:'');
+ const b=$('det').querySelector('.imgb');if(b)b.onclick=()=>openImg('img/'+t[5],t[6]+' · '+t[0])}
+$('cTests').onclick=e=>{const b=e.target.closest('.tst');if(!b)return;[...$('cTests').children].forEach(c=>c.setAttribute('aria-pressed',c===b));showT(+b.dataset.i);if(innerWidth<860)$('det').scrollIntoView({block:'start'})};
+showT(2);
+
+/* descriptive stats: min q1 med mean q3 max */
+const D=[['Kilovoltage','kV',[26,29,29,29.2,32,32]],['mAs','',[55,55,65,67.02,75,95]],['Exposure time','ms',[250,350,450,437.7,550,550]],['Radiation dose','mGy',[0.75,1.35,1.35,1.611,1.95,2.55]]];
+$('cDesc').innerHTML=D.map(([n,u,[a,q1,md,mn,q3,b]])=>{const pad=(b-a)*.06,lo=a-pad,hi=b+pad,X=v=>100*(v-lo)/(hi-lo);
+ return `<div class="stat"><span>${n}</span><div class="strip"><span class="ax" style="left:${X(a)}%;right:${100-X(b)}%"></span><span class="bx" style="left:${X(q1)}%;width:${Math.max(X(q3)-X(q1),.8)}%" data-t="Quartiles 1–3: ${q1}–${q3} ${u}"></span><span class="md" style="left:${X(md)}%" data-t="Median: ${md} ${u}"></span><span class="mn" style="left:${X(mn)}%" data-t="Mean: ${mn} ${u}"></span><span class="t" style="left:${X(a)}%">${a}</span><span class="t" style="left:${X(b)}%">${b}</span></div><span class="v">mean <b>${mn}</b> ${u}</span></div>`}).join('')+
+ '<p class="note">Mammograms in 3 years: min 1, median 1, mean 1.12, max 3.</p>';
+
+/* regression calculator */
+const RG=[{n:'Kilovoltage',u:'kV',a:-3.3,b:.17,lo:26,hi:32,st:.5,v:29,R:.72,f:'Fig. 18'},{n:'mAs',u:'mAs',a:-.47,b:.031,lo:55,hi:95,st:1,v:67,R:.85,f:'Fig. 19'}];
+let rg=RG[0];const rIn=$('rIn'),rSvg=$('rSvg');
+function drawR(){const W=rSvg.clientWidth,H=rSvg.clientHeight;if(!W)return;const x=+rIn.value,y=rg.a+rg.b*x,p=8,
+ sx=v=>p+(W-2*p)*(v-rg.lo)/(rg.hi-rg.lo),Y0=.5,Y1=3,sy=v=>H-22-(H-34)*(v-Y0)/(Y1-Y0),c=getComputedStyle(document.body);
+ const ink=c.color;
+ rSvg.innerHTML=`<line x1="${p}" x2="${W-p}" y1="${sy(1.611)}" y2="${sy(1.611)}" stroke="${ink}" stroke-opacity=".35" stroke-dasharray="4 4"/><text x="${W-p}" y="${sy(1.611)-5}" text-anchor="end" font-size="12" fill="${ink}" fill-opacity=".7">mean 1.61</text>
+ <line x1="${sx(rg.lo)}" y1="${sy(rg.a+rg.b*rg.lo)}" x2="${sx(rg.hi)}" y2="${sy(rg.a+rg.b*rg.hi)}" stroke="var(--rose)" stroke-width="3"/>
+ <circle cx="${sx(x)}" cy="${sy(y)}" r="7" fill="var(--rose)" stroke="var(--card)" stroke-width="3"/>
+ <text x="${p}" y="${H-4}" font-size="12" fill="${ink}" fill-opacity=".7">${rg.lo} ${rg.u}</text><text x="${W-p}" y="${H-4}" font-size="12" text-anchor="end" fill="${ink}" fill-opacity=".7">${rg.hi} ${rg.u}</text>`}
+function upR(){const x=+rIn.value,y=rg.a+rg.b*x;$('rOut').textContent=y.toFixed(2)+' mGy';$('rLab').textContent=`${rg.n}: ${x} ${rg.u}`;drawR()}
+seg('sReg',RG.map(r=>`${r.n} (R = ${r.R})`),k=>{rg=RG[k];Object.assign(rIn,{min:rg.lo,max:rg.hi,step:rg.st});rIn.value=rg.v;
+ $('rEq').innerHTML=`dose = ${rg.a} + ${rg.b} × ${rg.u} · ${rg.f}<br>Each extra ${rg.u} raises the dose by ${rg.b} mGy (p &lt; 2.2×10⁻¹⁶). Values within the measured range.`;upR()});
+rIn.oninput=upR;const roR=new ResizeObserver(drawR);roR.observe(rSvg);
+
+/* struct x kV x dose (fig 24) */
+const SK=[[[5,0,0,0],[0,26,1,0],[0,0,6,1]],[[5,9,0,0],[0,27,10,0],[0,3,13,6]],[[1,4,0,0],[0,8,6,0],[0,0,3,2]],[[2,5,1,0],[0,0,9,1],[0,1,1,7]]];
+const SD=SK.map(s=>[0,1,2,3].map(j=>s.reduce((a,r)=>a+r[j],0)));
+$('cSD').innerHTML=stack(STR.map((n,i)=>{const s=SD[i].reduce((a,b)=>a+b,0);return[n,SD[i].map(x=>+(100*x/s).toFixed(1))]}),DC,DOSE,100,'%')
+ .replace(/<span class="v">[\d.]+<\/span>/g,'').replace(/class="row"/g,'class="row" style="grid-template-columns:8.5em minmax(0,1fr)"');
+const leg=(n,c)=>n.map((x,i)=>`<span><i style="background:${c[i]}"></i>${x}</span>`).join('');
+$('lDose').innerHTML=leg(DOSE,DC);
+const SN=['Fatty breasts need low doses and cluster at 28–30 kV.','Fibro-adipose: the most common structure, mostly 1.1–1.6 mGy at 28–30 kV; at 31–33 kV doses climb.','Fibroglandular: higher doses, especially at 28–30 and 31–33 kV.','Dense: the highest doses; at 31–33 kV most cases receive 2.3–2.8 mGy.'];
+seg('sSk',STR,k=>{$('cSk').innerHTML=stack(KV.map((v,i)=>[v,SK[k][i]]),DC,DOSE,37,' patients')+`<div class="legend">${leg(DOSE,DC)}</div>`;
+ $('nSk').textContent=SN[k]+' Dose rises with tissue density; 28–30 kV is the most common range.'});
+
+/* mAs x kV x (dose | struct) (fig 22, 23) */
+const MD=[[[13,10,0,0],[0,40,0,0],[0,4,1,0]],[[0,5,0,0],[0,18,6,0],[0,0,5,0]],[[0,3,0,0],[0,3,13,0],[0,0,15,0]],[[0,0,0,0],[0,0,7,0],[0,0,2,5]],[[0,0,1,0],[0,0,0,1],[0,0,0,11]]];
+const MS=[[[5,12,2,4],[22,15,3,0],[1,3,0,1]],[[0,1,2,2],[4,13,6,1],[2,3,0,0]],[[0,1,1,1],[1,8,4,3],[2,10,2,1]],[[0,0,0,0],[0,1,1,5],[2,3,1,1]],[[0,0,0,1],[0,0,0,1],[0,3,2,6]]];
+const MN=['The 50–60 and 61–70 mAs groups have the most cases at 1.1–1.6 mGy. As kV rises, especially at 31–33 kV, doses shift to higher levels.','At 50–70 mAs fatty and fibro-adipose breasts dominate; at 71–80 mAs and 28–30 kV denser structures increase. Dense breasts are most common at 31–33 kV.'];
+seg('sMk',['Radiation dose','Breast structure'],k=>{const M=k?MS:MD,C=k?SC:DC,N=k?STR:DOSE;
+ $('cMk').innerHTML=MAS.map((m,i)=>`<div><h4>${m} mAs</h4>${stack(KV.map((v,j)=>[v.replace(' kV',''),M[i][j]]),C,N,40,' patients')}</div>`).join('');
+ $('lMk').innerHTML=leg(N,C)+'<span>rows: kV</span>';$('nMk').textContent=MN[k]});
+}
+</script>
+</body>
+</html>
